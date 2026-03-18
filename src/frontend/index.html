@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — AC CRM</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<nav>
+  <span class="brand">AC CRM</span>
+  <a href="index.html">Dashboard</a>
+  <a href="contacts.html">Contacts</a>
+  <a href="deals.html">Deals</a>
+</nav>
+
+<div class="container">
+  <h1>Dashboard</h1>
+  <div id="error-banner"></div>
+  <div id="loading"><span class="spinner"></span> Loading stats…</div>
+
+  <div class="stats-grid" id="stats-grid"></div>
+
+  <div class="breakdown-grid">
+    <div class="breakdown-card">
+      <h2>Contacts by Status</h2>
+      <table>
+        <thead><tr><th>Status</th><th>Count</th></tr></thead>
+        <tbody id="contacts-by-status"></tbody>
+      </table>
+    </div>
+    <div class="breakdown-card">
+      <h2>Deals by Stage</h2>
+      <table>
+        <thead><tr><th>Stage</th><th>Count</th></tr></thead>
+        <tbody id="deals-by-stage"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  const STATUSES = ['lead', 'customer', 'churned']
+  const STAGES = ['prospect', 'qualified', 'proposal', 'closed-won', 'closed-lost']
+
+  async function loadDashboard() {
+    showLoading()
+    hideError()
+    try {
+      const data = await apiFetch('/dashboard')
+
+      document.getElementById('stats-grid').innerHTML = `
+        <div class="stat-card">
+          <div class="label">Total Contacts</div>
+          <div class="value primary">${data.totalContacts}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Total Deals</div>
+          <div class="value primary">${data.totalDeals}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Total Pipeline Value</div>
+          <div class="value">${formatCurrency(data.totalDealsValue)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Closed Won Value</div>
+          <div class="value success">${formatCurrency(data.closedWonValue)}</div>
+        </div>
+      `
+
+      document.getElementById('contacts-by-status').innerHTML = STATUSES.map(s => `
+        <tr>
+          <td>${createStatusBadge(s)}</td>
+          <td>${data.contactsByStatus[s] || 0}</td>
+        </tr>
+      `).join('')
+
+      document.getElementById('deals-by-stage').innerHTML = STAGES.map(s => `
+        <tr>
+          <td>${createStageBadge(s)}</td>
+          <td>${data.dealsByStage[s] || 0}</td>
+        </tr>
+      `).join('')
+
+    } catch (err) {
+      showError('Failed to load dashboard: ' + err.message)
+    } finally {
+      hideLoading()
+    }
+  }
+
+  loadDashboard()
+</script>
+</body>
+</html>

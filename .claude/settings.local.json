@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(node -e \"const { DatabaseSync } = require\\(''node:sqlite''\\); console.log\\(''node:sqlite available''\\)\")",
+      "Bash(curl -s http://localhost:3000/api/contacts?status=lead)",
+      "Bash(curl -s http://localhost:3000/api/deals?stage=closed-won)",
+      "Bash(curl -s -X POST http://localhost:3000/api/contacts -H \"Content-Type: application/json\" -d \"{\"\"name\"\":\"\"Test User\"\",\"\"email\"\":\"\"test@test.com\"\",\"\"status\"\":\"\"lead\"\"}\")",
+      "Bash(taskkill /F /IM node.exe)",
+      "Bash(taskkill /f /im node.exe)",
+      "Bash(Get-Process node:*)",
+      "Bash(Stop-Process -Force)",
+      "Skill(push-github)",
+      "Skill(push-github:*)"
+    ]
+  }
+}

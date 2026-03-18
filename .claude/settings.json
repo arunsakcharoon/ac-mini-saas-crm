@@ -1,0 +1,22 @@
+{
+  "model": "claude-sonnet-4-6",
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(git *)",
+      "Bash(node *)",
+      "Read(**)",
+      "Write(src/**)",
+      "Write(docs/**)",
+      "Write(tools/**)",
+      "Write(CLAUDE.md)",
+      "Write(README.md)",
+      "Write(.claude/skills/**)"
+    ],
+    "deny": [
+      "Write(.env*)",
+      "Bash(rm -rf *)",
+      "Write(.claude/settings.json)"
+    ]
+  }
+}

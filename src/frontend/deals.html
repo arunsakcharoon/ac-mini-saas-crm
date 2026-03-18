@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deals — AC CRM</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<nav>
+  <span class="brand">AC CRM</span>
+  <a href="index.html">Dashboard</a>
+  <a href="contacts.html">Contacts</a>
+  <a href="deals.html">Deals</a>
+</nav>
+
+<div class="container">
+  <h1>Deals</h1>
+  <div id="error-banner"></div>
+
+  <!-- Add / Edit Form -->
+  <div class="form-panel" id="form-panel">
+    <h2 id="form-title">Add Deal</h2>
+    <form id="deal-form">
+      <input type="hidden" id="edit-id" />
+      <div class="form-row">
+        <div class="form-group">
+          <label for="f-title">Title *</label>
+          <input type="text" id="f-title" placeholder="Enterprise License" required />
+        </div>
+        <div class="form-group">
+          <label for="f-value">Value ($)</label>
+          <input type="number" id="f-value" placeholder="5000" min="0" step="1" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="f-stage">Stage</label>
+          <select id="f-stage">
+            <option value="prospect">Prospect</option>
+            <option value="qualified">Qualified</option>
+            <option value="proposal">Proposal</option>
+            <option value="closed-won">Closed Won</option>
+            <option value="closed-lost">Closed Lost</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="f-contact">Contact</label>
+          <select id="f-contact">
+            <option value="">— No contact —</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="submit-btn">Add Deal</button>
+        <button type="button" class="btn btn-secondary" id="cancel-btn">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="filter-group">
+      <button class="filter-btn active" data-stage="">All</button>
+      <button class="filter-btn" data-stage="prospect">Prospect</button>
+      <button class="filter-btn" data-stage="qualified">Qualified</button>
+      <button class="filter-btn" data-stage="proposal">Proposal</button>
+      <button class="filter-btn" data-stage="closed-won">Closed Won</button>
+      <button class="filter-btn" data-stage="closed-lost">Closed Lost</button>
+    </div>
+    <button class="btn btn-primary" id="add-btn">+ Add Deal</button>
+  </div>
+
+  <div id="loading"><span class="spinner"></span> Loading…</div>
+
+  <!-- Table -->
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th><th>Value</th><th>Stage</th><th>Contact</th><th>Created</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="deals-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  let currentFilter = ''
+  let allContacts = []
+
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+  }
+
+  function renderDeals(deals) {
+    const tbody = document.getElementById('deals-tbody')
+    if (!deals.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No deals found.</td></tr>'
+      return
+    }
+    tbody.innerHTML = deals.map(d => `
+      <tr>
+        <td>${escHtml(d.title)}</td>
+        <td>${formatCurrency(d.value)}</td>
+        <td>${createStageBadge(d.stage)}</td>
+        <td>${d.contact_name ? escHtml(d.contact_name) : '<span style="color:var(--color-text-muted)">—</span>'}</td>
+        <td>${formatDate(d.created_at)}</td>
+        <td>
+          <button class="btn btn-secondary btn-sm" onclick="openEdit(${d.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteDeal(${d.id})">Delete</button>
+        </td>
+      </tr>
+    `).join('')
+  }
+
+  function populateContactDropdown(selectedId) {
+    const select = document.getElementById('f-contact')
+    select.innerHTML = '<option value="">— No contact —</option>' +
+      allContacts.map(c => `<option value="${c.id}" ${c.id == selectedId ? 'selected' : ''}>${escHtml(c.name)}</option>`).join('')
+  }
+
+  async function loadContacts() {
+    try {
+      allContacts = await apiFetch('/contacts')
+      populateContactDropdown(null)
+    } catch (err) {
+      // non-fatal: deal form will just have no contacts
+    }
+  }
+
+  async function loadDeals(stage = '') {
+    showLoading(); hideError()
+    try {
+      const qs = stage ? `?stage=${stage}` : ''
+      const data = await apiFetch('/deals' + qs)
+      renderDeals(data)
+    } catch (err) {
+      showError('Failed to load deals: ' + err.message)
+    } finally {
+      hideLoading()
+    }
+  }
+
+  function openAdd() {
+    document.getElementById('form-title').textContent = 'Add Deal'
+    document.getElementById('submit-btn').textContent = 'Add Deal'
+    document.getElementById('edit-id').value = ''
+    document.getElementById('deal-form').reset()
+    populateContactDropdown(null)
+    document.getElementById('form-panel').classList.add('open')
+  }
+
+  async function openEdit(id) {
+    hideError()
+    try {
+      const deal = await apiFetch('/deals/' + id)
+      document.getElementById('form-title').textContent = 'Edit Deal'
+      document.getElementById('submit-btn').textContent = 'Save Changes'
+      document.getElementById('edit-id').value = deal.id
+      document.getElementById('f-title').value = deal.title
+      document.getElementById('f-value').value = deal.value
+      document.getElementById('f-stage').value = deal.stage
+      populateContactDropdown(deal.contact_id)
+      document.getElementById('form-panel').classList.add('open')
+      document.getElementById('form-panel').scrollIntoView({ behavior: 'smooth' })
+    } catch (err) {
+      showError('Failed to load deal: ' + err.message)
+    }
+  }
+
+  function closeForm() {
+    document.getElementById('form-panel').classList.remove('open')
+    document.getElementById('deal-form').reset()
+    document.getElementById('edit-id').value = ''
+  }
+
+  async function deleteDeal(id) {
+    if (!confirm('Delete this deal?')) return
+    hideError()
+    try {
+      await apiFetch('/deals/' + id, { method: 'DELETE' })
+      loadDeals(currentFilter)
+    } catch (err) {
+      showError('Failed to delete deal: ' + err.message)
+    }
+  }
+
+  document.getElementById('deal-form').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    hideError()
+    const id = document.getElementById('edit-id').value
+    const valueStr = document.getElementById('f-value').value
+    const body = {
+      title: document.getElementById('f-title').value.trim(),
+      value: valueStr !== '' ? Number(valueStr) : 0,
+      stage: document.getElementById('f-stage').value,
+      contact_id: document.getElementById('f-contact').value ? Number(document.getElementById('f-contact').value) : null,
+    }
+    try {
+      if (id) {
+        await apiFetch('/deals/' + id, { method: 'PUT', body: JSON.stringify(body) })
+      } else {
+        await apiFetch('/deals', { method: 'POST', body: JSON.stringify(body) })
+      }
+      closeForm()
+      loadDeals(currentFilter)
+    } catch (err) {
+      showError(err.message)
+    }
+  })
+
+  document.getElementById('add-btn').addEventListener('click', openAdd)
+  document.getElementById('cancel-btn').addEventListener('click', closeForm)
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      currentFilter = btn.dataset.stage
+      loadDeals(currentFilter)
+    })
+  })
+
+  loadContacts()
+  loadDeals()
+</script>
+</body>
+</html>

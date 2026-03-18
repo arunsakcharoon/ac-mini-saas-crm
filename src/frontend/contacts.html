@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contacts — AC CRM</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<nav>
+  <span class="brand">AC CRM</span>
+  <a href="index.html">Dashboard</a>
+  <a href="contacts.html">Contacts</a>
+  <a href="deals.html">Deals</a>
+</nav>
+
+<div class="container">
+  <h1>Contacts</h1>
+  <div id="error-banner"></div>
+
+  <!-- Add / Edit Form -->
+  <div class="form-panel" id="form-panel">
+    <h2 id="form-title">Add Contact</h2>
+    <form id="contact-form">
+      <input type="hidden" id="edit-id" />
+      <div class="form-row">
+        <div class="form-group">
+          <label for="f-name">Name *</label>
+          <input type="text" id="f-name" placeholder="Sarah Chen" required />
+        </div>
+        <div class="form-group">
+          <label for="f-email">Email *</label>
+          <input type="email" id="f-email" placeholder="sarah@example.com" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="f-phone">Phone</label>
+          <input type="text" id="f-phone" placeholder="+1 415 555 0100" />
+        </div>
+        <div class="form-group">
+          <label for="f-company">Company</label>
+          <input type="text" id="f-company" placeholder="Acme Corp" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="f-status">Status</label>
+          <select id="f-status">
+            <option value="lead">Lead</option>
+            <option value="customer">Customer</option>
+            <option value="churned">Churned</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="submit-btn">Add Contact</button>
+        <button type="button" class="btn btn-secondary" id="cancel-btn">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="filter-group">
+      <button class="filter-btn active" data-status="">All</button>
+      <button class="filter-btn" data-status="lead">Lead</button>
+      <button class="filter-btn" data-status="customer">Customer</button>
+      <button class="filter-btn" data-status="churned">Churned</button>
+    </div>
+    <button class="btn btn-primary" id="add-btn">+ Add Contact</button>
+  </div>
+
+  <div id="loading"><span class="spinner"></span> Loading…</div>
+
+  <!-- Table -->
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Status</th><th>Created</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="contacts-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  let currentFilter = ''
+
+  function renderContacts(contacts) {
+    const tbody = document.getElementById('contacts-tbody')
+    if (!contacts.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No contacts found.</td></tr>'
+      return
+    }
+    tbody.innerHTML = contacts.map(c => `
+      <tr>
+        <td>${escHtml(c.name)}</td>
+        <td>${escHtml(c.email)}</td>
+        <td>${escHtml(c.phone || '—')}</td>
+        <td>${escHtml(c.company || '—')}</td>
+        <td>${createStatusBadge(c.status)}</td>
+        <td>${formatDate(c.created_at)}</td>
+        <td>
+          <button class="btn btn-secondary btn-sm" onclick="openEdit(${c.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteContact(${c.id})">Delete</button>
+        </td>
+      </tr>
+    `).join('')
+  }
+
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+  }
+
+  async function loadContacts(status = '') {
+    showLoading(); hideError()
+    try {
+      const qs = status ? `?status=${status}` : ''
+      const data = await apiFetch('/contacts' + qs)
+      renderContacts(data)
+    } catch (err) {
+      showError('Failed to load contacts: ' + err.message)
+    } finally {
+      hideLoading()
+    }
+  }
+
+  function openAdd() {
+    document.getElementById('form-title').textContent = 'Add Contact'
+    document.getElementById('submit-btn').textContent = 'Add Contact'
+    document.getElementById('edit-id').value = ''
+    document.getElementById('contact-form').reset()
+    document.getElementById('form-panel').classList.add('open')
+  }
+
+  async function openEdit(id) {
+    hideError()
+    try {
+      const contact = await apiFetch('/contacts/' + id)
+      document.getElementById('form-title').textContent = 'Edit Contact'
+      document.getElementById('submit-btn').textContent = 'Save Changes'
+      document.getElementById('edit-id').value = contact.id
+      document.getElementById('f-name').value = contact.name
+      document.getElementById('f-email').value = contact.email
+      document.getElementById('f-phone').value = contact.phone || ''
+      document.getElementById('f-company').value = contact.company || ''
+      document.getElementById('f-status').value = contact.status
+      document.getElementById('form-panel').classList.add('open')
+      document.getElementById('form-panel').scrollIntoView({ behavior: 'smooth' })
+    } catch (err) {
+      showError('Failed to load contact: ' + err.message)
+    }
+  }
+
+  function closeForm() {
+    document.getElementById('form-panel').classList.remove('open')
+    document.getElementById('contact-form').reset()
+    document.getElementById('edit-id').value = ''
+  }
+
+  async function deleteContact(id) {
+    if (!confirm('Delete this contact? Their deals will remain but will no longer be linked.')) return
+    hideError()
+    try {
+      await apiFetch('/contacts/' + id, { method: 'DELETE' })
+      loadContacts(currentFilter)
+    } catch (err) {
+      showError('Failed to delete contact: ' + err.message)
+    }
+  }
+
+  document.getElementById('contact-form').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    hideError()
+    const id = document.getElementById('edit-id').value
+    const body = {
+      name: document.getElementById('f-name').value.trim(),
+      email: document.getElementById('f-email').value.trim(),
+      phone: document.getElementById('f-phone').value.trim() || null,
+      company: document.getElementById('f-company').value.trim() || null,
+      status: document.getElementById('f-status').value,
+    }
+    try {
+      if (id) {
+        await apiFetch('/contacts/' + id, { method: 'PUT', body: JSON.stringify(body) })
+      } else {
+        await apiFetch('/contacts', { method: 'POST', body: JSON.stringify(body) })
+      }
+      closeForm()
+      loadContacts(currentFilter)
+    } catch (err) {
+      showError(err.message)
+    }
+  })
+
+  document.getElementById('add-btn').addEventListener('click', openAdd)
+  document.getElementById('cancel-btn').addEventListener('click', closeForm)
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      currentFilter = btn.dataset.status
+      loadContacts(currentFilter)
+    })
+  })
+
+  loadContacts()
+</script>
+</body>
+</html>

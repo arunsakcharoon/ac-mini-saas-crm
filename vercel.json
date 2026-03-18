@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "src/api/index.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "src/api/index.js"
+    },
+    {
+      "src": "/(.*\\.(css|js|ico|png|jpg|svg))",
+      "dest": "src/frontend/$1"
+    },
+    {
+      "src": "/(.*\\.html)",
+      "dest": "src/frontend/$1"
+    },
+    {
+      "src": "/",
+      "dest": "src/frontend/index.html"
+    }
+  ]
+}
